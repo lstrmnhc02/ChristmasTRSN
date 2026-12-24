@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Merry Christmas</title>
+<meta name="claude:search" content="An animated block-style Christmas greeting. A pixel star rises, a tree is built block by block in a sunflower field under a starry sky, and Merry Christmas appears.">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:linear-gradient(#070b24,#1c2a5e 65%,#3b4a80) #070b24}
+canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
+.ui{position:fixed;left:0;right:0;bottom:0;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px));text-align:center;font-family:"Press Start 2P",monospace}
+h1{position:fixed;left:0;right:0;margin:0;font-size:min(5.6vw,36px);color:#fff;text-shadow:4px 4px 0 #3f3f3f,0 0 12px #000}
+h1.hide{visibility:hidden}
+button{font:12px "Press Start 2P",monospace;color:#fff;background:#777;border:3px solid;border-color:#bbb #444 #444 #bbb;padding:10px 16px;text-shadow:2px 2px #333}
+#env{position:fixed;left:50%;transform:translate(-50%,-50%);width:76px;height:52px;padding:0;border:3px solid #8a5a34;background:linear-gradient(to bottom left,transparent 47%,#b8905a 48% 53%,transparent 54%) left top/50% 60% no-repeat,linear-gradient(to bottom right,transparent 47%,#b8905a 48% 53%,transparent 54%) right top/50% 60% no-repeat #fff1d6;animation:wiggle 1.6s infinite;rotate:-12deg}
+#env::after{content:"";position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-4px -7px;background:#d92b3a}
+#env span{position:absolute;top:58px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:9px;color:#fff;text-shadow:2px 2px #000}
+#env.hide{display:none}
+@keyframes wiggle{0%,80%,100%{rotate:-12deg}85%{rotate:-4deg}95%{rotate:-20deg}}
+dialog{box-sizing:border-box;width:min(92vw,420px);max-height:90%;overflow:auto;padding:24px;background:#fff1d6;color:#3a2412;border:6px solid #d92b3a;font:12px/2.2 "Press Start 2P",monospace}
+dialog::backdrop{background:#000a}
+dialog p{margin:0 0 20px}
+</style>
+</head>
+<body>
+<div class="ui"><h1 class="hide">Merry Christmas</h1><button type="button">Play animation</button></div>
+<button type="button" id="env" class="hide" aria-label="Open the letter"><span>Open me</span></button>
+<dialog id="letter"><p>Merry Christmas sa'yo at sa family mo Kristine! Sana maging magical pa rin christmas eve niyo kahit hindi na same as before ang pasko. Best wishes, merry christmas ulit. :)</p><form method="dialog"><button>Close</button></form></dialog>
+<canvas></canvas>
+<script>
+const cv=document.querySelector('canvas'),g=cv.getContext('2d'),title=document.querySelector('h1');
+let W,H,sky=[],flowers=[],start=performance.now();
+const R=(a,b)=>a+Math.random()*(b-a),clamp=x=>Math.max(0,Math.min(1,x)),ease=x=>{x=clamp(x);return x*x*(3-2*x)};
+const box=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),w,h)};
+// one shaded block of 8x8 pixels
+function block(x,y,base,dark,light){box(x,y,8,8,base);box(x+1,y+1,2,2,light);box(x+5,y+2,2,2,dark);box(x+2,y+5,2,2,dark);box(x+6,y+6,2,1,light)}
+function size(){
+  const k=Math.max(1,Math.min(innerWidth/160,innerHeight/230));
+  W=cv.width=Math.ceil(innerWidth/k);H=cv.height=Math.ceil(innerHeight/k);
+  sky=Array.from({length:90},()=>[R(0,W),R(0,H*.65),Math.random()<.15?2:1,R(0,6)]);
+  // keep the greeting just above the star
+  title.style.top=Math.max(12,(H-185)/H*innerHeight-title.offsetHeight-10)+'px';
+  // hang the letter on the front of the tree
+  document.getElementById('env').style.top=(H-52-68)/H*innerHeight+'px';
+  flowers=[];
+  for(let row=0;row<3;row++)for(let x=(row%2)*11;x<W;x+=23)flowers.push([x+R(-3,3),H-62+row*19,row]);
+}
+addEventListener('resize',size);size();
+document.querySelector('button').onclick=()=>{start=performance.now()};
+// classic five-pointed star, drawn pixel by pixel with an orange outline
+const star=document.createElement('canvas');star.width=star.height=27;
+{const h=star.getContext('2d'),P=Array.from({length:10},(_,i)=>{const a=i*Math.PI/5-Math.PI/2,r=i%2?5.6:13.5;return[13.5+Math.cos(a)*r,14+Math.sin(a)*r]});
+const inside=(x,y)=>P.reduce((n,[x1,y1],i)=>{const [x2,y2]=P[(i+1)%10];return (y1>y)!==(y2>y)&&x<(x2-x1)*(y-y1)/(y2-y1)+x1?!n:n},false);
+for(let x=0;x<27;x++)for(let y=0;y<27;y++)if(inside(x+.5,y+.5)){
+  const edge=![[1,0],[-1,0],[0,1],[0,-1]].every(([i,j])=>inside(x+.5+i,y+.5+j));
+  h.fillStyle=edge?'#e8890c':x<13?'#fff06a':'#ffd21f';h.fillRect(x,y,1,1)}}
+document.getElementById('env').onclick=()=>document.getElementById('letter').showModal();
+function flower(x,y){
+  box(x+4,y+6,2,16,'#3f7f2a');box(x,y+12,4,3,'#57a639');box(x+6,y+15,4,3,'#57a639');
+  g.drawImage(head,x-5,y-5);
+}
+// sunflower head: two rings of pointed petals around a big seeded centre
+const head=document.createElement('canvas');head.width=head.height=21;
+{const h=head.getContext('2d');
+for(let i=0;i<21;i++)for(let j=0;j<21;j++){
+  const x=i-10,y=j-10,r=Math.hypot(x,y),a=Math.atan2(y,x),front=Math.pow(Math.abs(Math.cos(a*6)),.6),back=Math.pow(Math.abs(Math.sin(a*6)),.6);
+  let c='';
+  if(r<=4.6)c=(i+j)%2?'#4a2a0e':'#6b3f16';
+  else if(r<=5.6)c='#a8661c';
+  else if(r<=6.3+4.2*front)c=front>.75?'#ffe14a':'#ffc414';
+  else if(r<=6.3+3.4*back)c='#e8890c';
+  if(c){h.fillStyle=c;h.fillRect(i,j,1,1)}
+}}
+// an orange cat chasing a ball of yarn back and forth, pouncing now and then
+function cat(t){
+  const a=t*.55,dir=Math.cos(a)>=0?1:-1,x=W/2+Math.sin(a)*(W/2-34),base=H-26;
+  const k=(t%3.5)/.8,jump=k<1?Math.sin(k*Math.PI)*14:0,step=Math.floor(t*8)%2,wag=Math.round(Math.sin(t*5)*3);
+  g.save();g.translate(Math.round(x),Math.round(base-jump));g.scale(dir,1);
+  const O='#f08a24',D='#b85c10',C='#fff1d6',K='#2a1608';
+  box(-14,-14,4,4,O);box(-16+wag/2,-20,4,7,O);box(-16+wag,-24,4,5,D);
+  [-10,-6,4,8].forEach((lx,i)=>box(lx+(i%2===step?1:-1),-4,3,i%2===step?4:5,i%2?O:D));
+  box(-11,-13,22,10,O);box(-6,-13,2,4,D);box(-1,-13,2,4,D);box(-4,-5,12,2,C);
+  box(6,-21,13,11,O);box(6,-25,4,4,O);box(15,-25,4,4,O);box(7,-23,2,2,'#ff9bb0');box(16,-23,2,2,'#ff9bb0');
+  const blink=t%4<.15?1:3;box(9,-18,2,blink,K);box(15,-18,2,blink,K);box(10,-14,7,4,C);box(13,-14,2,2,'#ff7b93');
+  g.restore();
+  const bx=x+dir*31,by=base-5-Math.abs(Math.sin(t*4))*5;
+  box(bx-3,by-5,6,10,'#e03a4e');box(bx-5,by-3,10,6,'#e03a4e');box(bx-3,by-2,6,1,'#ff8a96');box(bx-2,by+1,5,1,'#ff8a96');
+}
+function draw(now){
+  const t=(now-start)/1000,cx=Math.floor(W/2),ground=H-52,top=ground-118;
+  g.clearRect(0,0,W,H);
+  for(const [x,y,s,p] of sky)if(Math.sin(now/500+p)>-.7)box(x,y,s,s,'#fff');
+  box(W-30,16,16,16,'#e8ecd0');box(W-26,20,4,4,'#c9ceb0');
+  for(let x=0;x<W;x+=8){block(x,ground,'#5a9e3a','#437a2a','#76bd4f');for(let y=ground+8;y<H;y+=8)block(x,y,'#7a5332','#5e3e24','#94694a')}
+  // tree grows row by row from the bottom
+  const rows=[2,11,9,7,9,7,5,7,5,3,5,3,1],grow=clamp((t-2.8)/2.4)*rows.length;
+  rows.forEach((n,i)=>{if(i>=grow)return;const y=ground-8*(i+1);
+    for(let k=0;k<n;k++){const x=cx-n*4+k*8;
+      if(i===0)block(x,y,'#6b4a26','#4a321a','#8a6236');else{
+        block(x,y,'#2f6b3a','#1f4d28','#47894f');
+        if((k*3+i*5)%7===0&&t>5.2+i*.08)box(x+2,y+2,4,4,['#ff4d4d','#ffd43b','#4dabff','#fff3bf'][(k+i+Math.floor(now/600))%4]);
+      }
+    }
+  });
+  // star: appears in the centre, then flies to the top
+  const fly=ease((t-1.4)/1.4),w=27*ease(t)*(2-fly),sy=H*.45+(top-H*.45)*fly;
+  g.imageSmoothingEnabled=false;g.drawImage(star,cx-w/2,sy-w/2,w,w);
+  for(const [x,y,row] of flowers)if(row>0||Math.abs(x+5-cx)>18)flower(x+Math.round(Math.sin(now/700+x)*.8),y);
+  cat(now/1000);
+  document.getElementById('env').classList.toggle('hide',t<5.6);
+  title.classList.toggle('hide',t<6);
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>
