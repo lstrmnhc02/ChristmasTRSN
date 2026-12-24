@@ -29,16 +29,22 @@ button{font:12px "Press Start 2P",monospace;color:#fff;background:#777;border:3p
 dialog{box-sizing:border-box;width:min(92vw,420px);max-height:90%;overflow:auto;padding:24px;background:#fff1d6;color:#3a2412;border:6px solid #d92b3a;font:12px/2.2 "Press Start 2P",monospace}
 dialog::backdrop{background:#000a}
 dialog p{margin:0 0 20px}
+#ask,#count{box-sizing:border-box;position:fixed;left:50%;transform:translateX(-50%);width:min(88vw,360px);padding:16px;text-align:center;background:#fff1d6;color:#3a2412;border:6px solid #d92b3a;font:11px/2 "Press Start 2P",monospace}
+#ask p,#count p{margin:0 0 12px}
+#ask button{margin:0 6px}
+#ask[hidden],#count[hidden]{display:none}
 </style>
 </head>
 <body>
 <div class="ui"><h1 class="hide">Merry Christmas</h1><button type="button">Play animation</button></div>
 <button type="button" id="env" class="hide" aria-label="Open the letter"><span>Open me</span></button>
 <dialog id="letter"><p>Merry Christmas sa'yo at sa family mo Kristine! Sana maging magical pa rin christmas eve niyo kahit hindi na same as before ang pasko. Best wishes, merry christmas ulit. :)</p><form method="dialog"><button>Close</button></form></dialog>
+<div id="ask" role="dialog" aria-label="Would you like a sunflower?" hidden><p>Would you like a sunflower?</p><button type="button" id="yes">Yes</button><button type="button" id="no">No</button></div>
+<div id="count" role="dialog" aria-label="Sunflowers in the gift" hidden><p id="total"></p><button type="button" id="done">Close</button></div>
 <canvas></canvas>
 <script>
 const cv=document.querySelector('canvas'),g=cv.getContext('2d'),title=document.querySelector('h1');
-let W,H,sky=[],flowers=[],start=performance.now();
+let W,H,sky=[],flowers=[],pick=null,giftAt=-1e9,saved=0,start=performance.now();
 const R=(a,b)=>a+Math.random()*(b-a),clamp=x=>Math.max(0,Math.min(1,x)),ease=x=>{x=clamp(x);return x*x*(3-2*x)};
 const box=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),w,h)};
 // one shaded block of 8x8 pixels
@@ -51,11 +57,12 @@ function size(){
   title.style.top=Math.max(12,(H-185)/H*innerHeight-title.offsetHeight-10)+'px';
   // hang the letter on the front of the tree
   document.getElementById('env').style.top=(H-52-68)/H*innerHeight+'px';
+  pick=null;document.getElementById('ask').hidden=true;
   flowers=[];
   for(let row=0;row<3;row++)for(let x=(row%2)*11;x<W;x+=23)flowers.push([x+R(-3,3),H-62+row*19,row]);
 }
 addEventListener('resize',size);size();
-document.querySelector('button').onclick=()=>{start=performance.now()};
+document.querySelector('button').onclick=()=>{start=performance.now();pick=null;giftAt=-1e9;document.getElementById('ask').hidden=true;document.getElementById('count').hidden=true};
 // classic five-pointed star, drawn pixel by pixel with an orange outline
 const star=document.createElement('canvas');star.width=star.height=27;
 {const h=star.getContext('2d'),P=Array.from({length:10},(_,i)=>{const a=i*Math.PI/5-Math.PI/2,r=i%2?5.6:13.5;return[13.5+Math.cos(a)*r,14+Math.sin(a)*r]});
@@ -86,25 +93,76 @@ const heart=document.createElement('canvas');heart.width=9;heart.height=8;
 {const h=heart.getContext('2d'),C={k:'#3b0508',r:'#e8202c',w:'#ffd5d8',d:'#a80f1c'};
 ['.kk...kk.','krrk.krrk','krwrkrrrk','krrrrrrdk','.krrrrdk.','..krrdk..','...kdk...','....k....'].forEach((line,y)=>[...line].forEach((c,x)=>{if(C[c]){h.fillStyle=C[c];h.fillRect(x,y,1,1)}}))}
 const onCat=e=>{
-  if(e.target.closest('button,dialog'))return false;
+  if(e.target.closest('button,dialog,#ask,#count'))return false;
   const b=cv.getBoundingClientRect(),x=(e.clientX-b.left)*W/b.width,y=(e.clientY-b.top)*H/b.height;
   const lx=(x-pet.x)*pet.dir,ly=y-pet.y;
   return lx>-22&&lx<24&&ly>-31&&ly<5; // a little bigger than the cat, for fingers
 };
+// click a sunflower: it pops up and asks
+const flowerAt=e=>{
+  if(pick||performance.now()-start<5600||e.target.closest('button,dialog,#ask,#count'))return null;
+  const b=cv.getBoundingClientRect(),px=(e.clientX-b.left)*W/b.width,py=(e.clientY-b.top)*H/b.height,cx=Math.floor(W/2);
+  for(let i=flowers.length-1;i>=0;i--){const [x,y,row]=flowers[i];
+    if((row>0||Math.abs(x+5-cx)>18)&&Math.hypot(px-x-5,py-y-5)<12)return flowers[i];
+  }
+  return null;
+};
+// click the gift to count the sunflowers inside
+const onGift=e=>{
+  if(pick||performance.now()-start<5200||e.target.closest('button,dialog,#ask,#count'))return false;
+  const b=cv.getBoundingClientRect(),x=(e.clientX-b.left)*W/b.width-Math.floor(W/2)-10,y=(e.clientY-b.top)*H/b.height-(H-66);
+  return x>-4&&x<22&&y>-7&&y<17;
+};
+function showCount(){
+  document.getElementById('total').textContent=saved?saved+(saved===1?' sunflower':' sunflowers')+' inside!':'No sunflowers inside yet.';
+  const c=document.getElementById('count');c.hidden=false;c.style.top=Math.max(12,(H-78)/H*innerHeight-c.offsetHeight)+'px';
+}
+const closeCount=()=>{document.getElementById('count').hidden=true};
+document.getElementById('done').onclick=closeCount;
+addEventListener('keydown',e=>{if(e.key==='Escape')closeCount()});
+function answer(a){
+  if(!pick||pick.phase!=='up')return;
+  pick.phase=a;pick.since=performance.now();document.getElementById('ask').hidden=true;
+}
+document.getElementById('yes').onclick=()=>answer('yes');
+document.getElementById('no').onclick=()=>answer('no');
+addEventListener('keydown',e=>{if(e.key==='Escape')answer('no')});
+function drawPick(now){
+  if(!pick)return;
+  const [fx,fy]=pick.f,home=[fx+5,fy+5,21],big=[W/2,H*.38,84],gift=[Math.floor(W/2)+19,H-68,17];
+  const dur=pick.phase==='yes'?1100:500,k=ease((now-pick.since)/dur);
+  const from=pick.phase==='up'?home:big,to=pick.phase==='up'?big:pick.phase==='yes'?gift:home;
+  const [x,y,w]=from.map((v,i)=>v+(to[i]-v)*k);
+  const arc=pick.phase==='yes'?Math.sin(k*Math.PI)*30:0;
+  // stem and leaves travel with the flower, scaled to match
+  const u=w/21,part=(dx,dy,pw,ph,c)=>box(x+dx*u,y-arc+dy*u,Math.max(1,Math.round(pw*u)),Math.max(1,Math.round(ph*u)),c);
+  part(-1.5,.5,2,16,'#3f7f2a');part(-5.5,6.5+4,4,3,'#57a639');part(.5,9.5+3,4,3,'#57a639');
+  g.drawImage(head,Math.round(x-w/2),Math.round(y-arc-w/2),Math.round(w),Math.round(w));
+  if(pick.phase!=='up'&&now-pick.since>=dur){
+    if(pick.phase==='yes'){giftAt=now;saved++;for(let i=0;i<7;i++)hearts.push({born:now+i*70,dx:R(-13,13),dy:R(-4,6),at:[gift[0],gift[1]-8]})}
+    pick=null;
+  }
+}
 addEventListener('pointerdown',e=>{
-  if(!onCat(e))return;
+  if(!onCat(e)){
+    if(onGift(e)){showCount();return}
+    const f=flowerAt(e);
+    if(f){closeCount();pick={f,phase:'up',since:performance.now()};const a=document.getElementById('ask');a.hidden=false;a.style.top=Math.min((H*.38+72)/H*innerHeight,innerHeight-a.offsetHeight-60)+'px'}
+    return;
+  }
   const now=performance.now();
   for(let i=0;i<7;i++)hearts.push({born:now+i*70,dx:R(-13,13),dy:R(-4,6)});
   hearts=hearts.slice(-42);
 });
-addEventListener('pointermove',e=>{document.body.style.cursor=onCat(e)?'pointer':''});
+addEventListener('pointermove',e=>{document.body.style.cursor=onCat(e)||onGift(e)||flowerAt(e)?'pointer':''});
 function drawHearts(now){
   hearts=hearts.filter(p=>now-p.born<1200);
   for(const p of hearts){
     const age=(now-p.born)/1200;
     if(age<0)continue;
     g.globalAlpha=clamp((1-age)*3);
-    g.drawImage(heart,Math.round(pet.x+pet.dir*12+p.dx-4),Math.round(pet.y-35+p.dy-age*22));
+    const [hx,hy]=p.at||[pet.x+pet.dir*12,pet.y-31];
+    g.drawImage(heart,Math.round(hx+p.dx-4),Math.round(hy-4+p.dy-age*22));
   }
   g.globalAlpha=1;
 }
@@ -143,16 +201,17 @@ function draw(now){
   // star: appears in the centre, then flies to the top
   const fly=ease((t-1.4)/1.4),w=27*ease(t)*(2-fly),sy=H*.45+(top-H*.45)*fly;
   g.imageSmoothingEnabled=false;g.drawImage(star,cx-w/2,sy-w/2,w,w);
-  for(const [x,y,row] of flowers)if(row>0||Math.abs(x+5-cx)>18)flower(x+Math.round(Math.sin(now/700+x)*.8),y);
+  for(const f of flowers){const [x,y,row]=f;if((row>0||Math.abs(x+5-cx)>18)&&!(pick&&pick.f===f))flower(x+Math.round(Math.sin(now/700+x)*.8),y)}
   // yellow gift with a red ribbon, under the tree once it has grown
-  if(t>5.2){const x=cx+10,y=ground-14;
+  if(t>5.2){const hop=(performance.now()-giftAt)/400,x=cx+10,y=ground-14-(hop<1?Math.round(Math.sin(hop*Math.PI)*8):0);
     box(x,y+4,18,10,'#ffd21f');box(x+13,y+4,5,10,'#e8a80c');box(x-1,y+1,20,4,'#ffe14a');
     box(x+7,y+1,4,13,'#d92b3a');box(x+3,y-3,5,4,'#d92b3a');box(x+10,y-3,5,4,'#d92b3a');box(x+7,y-1,4,3,'#ff5a68');
   }
   cat(now/1000);
+  drawPick(performance.now());
   drawHearts(performance.now());
-  document.getElementById('env').classList.toggle('hide',t<5.6);
-  title.classList.toggle('hide',t<6);
+  document.getElementById('env').classList.toggle('hide',t<5.6||!!pick||!document.getElementById('count').hidden);
+  title.classList.toggle('hide',t<6||!!pick);
   requestAnimationFrame(draw);
 }
 requestAnimationFrame(draw);
