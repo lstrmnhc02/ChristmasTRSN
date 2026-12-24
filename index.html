@@ -115,6 +115,11 @@ function draw(now){
   const fly=ease((t-1.4)/1.4),w=27*ease(t)*(2-fly),sy=H*.45+(top-H*.45)*fly;
   g.imageSmoothingEnabled=false;g.drawImage(star,cx-w/2,sy-w/2,w,w);
   for(const [x,y,row] of flowers)if(row>0||Math.abs(x+5-cx)>18)flower(x+Math.round(Math.sin(now/700+x)*.8),y);
+  // yellow gift with a red ribbon, under the tree once it has grown
+  if(t>5.2){const x=cx+10,y=ground-14;
+    box(x,y+4,18,10,'#ffd21f');box(x+13,y+4,5,10,'#e8a80c');box(x-1,y+1,20,4,'#ffe14a');
+    box(x+7,y+1,4,13,'#d92b3a');box(x+3,y-3,5,4,'#d92b3a');box(x+10,y-3,5,4,'#d92b3a');box(x+7,y-1,4,3,'#ff5a68');
+  }
   cat(now/1000);
   document.getElementById('env').classList.toggle('hide',t<5.6);
   title.classList.toggle('hide',t<6);
@@ -124,4 +129,3 @@ requestAnimationFrame(draw);
 </script>
 </body>
 </html>
-```
