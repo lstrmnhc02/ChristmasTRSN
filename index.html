@@ -1,3 +1,6 @@
+Here's the whole code. Copy everything into your `index.html`, replacing what's there.
+
+```html
 <!doctype html>
 <html lang="en">
 <head>
@@ -80,10 +83,39 @@ for(let i=0;i<21;i++)for(let j=0;j<21;j++){
   else if(r<=6.3+3.4*back)c='#e8890c';
   if(c){h.fillStyle=c;h.fillRect(i,j,1,1)}
 }}
+// Minecraft-style hearts: click or tap the cat
+let pet={x:0,y:0,dir:1},hearts=[];
+const heart=document.createElement('canvas');heart.width=9;heart.height=8;
+{const h=heart.getContext('2d'),C={k:'#3b0508',r:'#e8202c',w:'#ffd5d8',d:'#a80f1c'};
+['.kk...kk.','krrk.krrk','krwrkrrrk','krrrrrrdk','.krrrrdk.','..krrdk..','...kdk...','....k....'].forEach((line,y)=>[...line].forEach((c,x)=>{if(C[c]){h.fillStyle=C[c];h.fillRect(x,y,1,1)}}))}
+const onCat=e=>{
+  if(e.target.closest('button,dialog'))return false;
+  const b=cv.getBoundingClientRect(),x=(e.clientX-b.left)*W/b.width,y=(e.clientY-b.top)*H/b.height;
+  const lx=(x-pet.x)*pet.dir,ly=y-pet.y;
+  return lx>-22&&lx<24&&ly>-31&&ly<5; // a little bigger than the cat, for fingers
+};
+addEventListener('pointerdown',e=>{
+  if(!onCat(e))return;
+  const now=performance.now();
+  for(let i=0;i<7;i++)hearts.push({born:now+i*70,dx:R(-13,13),dy:R(-4,6)});
+  hearts=hearts.slice(-42);
+});
+addEventListener('pointermove',e=>{document.body.style.cursor=onCat(e)?'pointer':''});
+function drawHearts(now){
+  hearts=hearts.filter(p=>now-p.born<1200);
+  for(const p of hearts){
+    const age=(now-p.born)/1200;
+    if(age<0)continue;
+    g.globalAlpha=clamp((1-age)*3);
+    g.drawImage(heart,Math.round(pet.x+pet.dir*12+p.dx-4),Math.round(pet.y-35+p.dy-age*22));
+  }
+  g.globalAlpha=1;
+}
 // an orange cat chasing a ball of yarn back and forth, pouncing now and then
 function cat(t){
   const a=t*.55,dir=Math.cos(a)>=0?1:-1,x=W/2+Math.sin(a)*(W/2-34),base=H-26;
   const k=(t%3.5)/.8,jump=k<1?Math.sin(k*Math.PI)*14:0,step=Math.floor(t*8)%2,wag=Math.round(Math.sin(t*5)*3);
+  pet={x,y:base-jump,dir};
   g.save();g.translate(Math.round(x),Math.round(base-jump));g.scale(dir,1);
   const O='#f08a24',D='#b85c10',C='#fff1d6',K='#2a1608';
   box(-14,-14,4,4,O);box(-16+wag/2,-20,4,7,O);box(-16+wag,-24,4,5,D);
@@ -121,6 +153,7 @@ function draw(now){
     box(x+7,y+1,4,13,'#d92b3a');box(x+3,y-3,5,4,'#d92b3a');box(x+10,y-3,5,4,'#d92b3a');box(x+7,y-1,4,3,'#ff5a68');
   }
   cat(now/1000);
+  drawHearts(performance.now());
   document.getElementById('env').classList.toggle('hide',t<5.6);
   title.classList.toggle('hide',t<6);
   requestAnimationFrame(draw);
@@ -129,3 +162,4 @@ requestAnimationFrame(draw);
 </script>
 </body>
 </html>
+```
